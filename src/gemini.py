@@ -1590,9 +1590,27 @@ async def _last_response_text(page: Page) -> tuple[str, list[int]]:
     字串、等滿 90 秒才以 no_response 收場——截圖裡答案明明就在畫面上。
     """
     els = await page.query_selector_all(SELECTORS["response"])
-    texts = [(await e.inner_text()).strip() for e in els]
+    texts = [(await e.evaluate(_RESPONSE_TEXT_JS)).strip() for e in els]
     last = next((t for t in reversed(texts) if t), "")
     return last, [len(t) for t in texts]
+
+
+# 2026-12 起 Gemini 把 JSON 回答畫成可展開的「JSON 樹」（json-yaml-tree-view），
+# inner_text 讀到的是樹的畫面文字（「JSON / Tree / 程式碼 / Copy path」夾在每個欄位間），
+# 呼叫端一律解析不出 JSON。同一個 code-block 裡藏著給複製鈕用的原始 JSON
+# （pre.only-show-to-message-actions，或 code.code-container），把樹的畫面文字換成它。
+_RESPONSE_TEXT_JS = """(el) => {
+  let text = el.innerText || '';
+  for (const tree of el.querySelectorAll('json-yaml-tree-view')) {
+    const block = tree.closest('code-block') || tree;
+    const raw = block.querySelector('pre.only-show-to-message-actions, code.code-container');
+    const shown = (block.innerText || '').trim();
+    if (!raw || !shown) continue;
+    const src = (raw.textContent || '').trim();
+    if (src && text.includes(shown)) text = text.replace(shown, src);
+  }
+  return text;
+}"""
 
 
 async def chat(page: Page, prompt: str, timeout: int = 60) -> dict:

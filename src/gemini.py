@@ -1603,11 +1603,13 @@ _RESPONSE_TEXT_JS = """(el) => {
   let text = el.innerText || '';
   for (const tree of el.querySelectorAll('json-yaml-tree-view')) {
     const block = tree.closest('code-block') || tree;
-    const raw = block.querySelector('pre.only-show-to-message-actions, code.code-container');
+    // 候選可能不只一個（串流中、或樹裡別的元素也用到同一類名）：先挑能解析的 JSON，沒有就挑最長的
+    const cands = [...block.querySelectorAll('pre.only-show-to-message-actions, code.code-container')]
+      .map((r) => (r.textContent || '').trim()).filter(Boolean);
+    const parses = (x) => { try { JSON.parse(x); return true; } catch { return false; } };
+    const src = cands.find(parses) || cands.sort((a, b) => b.length - a.length)[0];
     const shown = (block.innerText || '').trim();
-    if (!raw || !shown) continue;
-    const src = (raw.textContent || '').trim();
-    if (src && text.includes(shown)) text = text.replace(shown, src);
+    if (src && shown && text.includes(shown)) text = text.replace(shown, src);
   }
   return text;
 }"""

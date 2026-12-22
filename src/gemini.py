@@ -1588,11 +1588,21 @@ async def _last_response_text(page: Page) -> tuple[str, list[int]]:
     極短的問題，Gemini 答了「林亞澤」並掛一個 TXT 引用晶片，DOM 上那個
     晶片自己也命中 `message-content` 而且是空的，於是 `[-1]` 永遠讀到空
     字串、等滿 90 秒才以 no_response 收場——截圖裡答案明明就在畫面上。
+
+    2026-12-22 又一個反例：開搜尋的回答帶網址時，每個網址被包成
+    `response-element` 小卡，放在主回答 `message-content` 裡面，
+    「最後一個非空」就變成最後一張網址小卡。所以只看最外層的回應元素，
+    包在另一個回應元素裡的不算。
     """
     els = await page.query_selector_all(SELECTORS["response"])
+    els = [e for e in els if await e.evaluate(_OUTERMOST_JS, SELECTORS["response"])]
     texts = [(await e.evaluate(_RESPONSE_TEXT_JS)).strip() for e in els]
     last = next((t for t in reversed(texts) if t), "")
     return last, [len(t) for t in texts]
+
+
+# 這個元素外面沒有別的回應元素包著，才算一則回應（網址小卡會被包在主回答裡）
+_OUTERMOST_JS = "(el, sel) => !(el.parentElement && el.parentElement.closest(sel))"
 
 
 # 2026-12 起 Gemini 把 JSON 回答畫成可展開的「JSON 樹」（json-yaml-tree-view），

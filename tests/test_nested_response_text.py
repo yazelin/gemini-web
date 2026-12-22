@@ -40,7 +40,10 @@ TWO_TURNS = """
 def _read(html: str) -> str:
     async def run():
         async with pw.async_playwright() as p:
-            browser = await p.chromium.launch(headless=True)
+            try:
+                browser = await p.chromium.launch(headless=True)
+            except Exception as e:  # CI 沒裝瀏覽器
+                pytest.skip(f"沒有可用的 Chromium：{str(e)[:80]}")
             page = await browser.new_page()
             await page.set_content(html)
             text, _ = await _last_response_text(page)
